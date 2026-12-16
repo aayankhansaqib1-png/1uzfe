@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Toyota 1UZ-FE VVT-i 4.0L V8 — Interactive 3D Digital Twin</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+</head>
+<body>
+  <div id="app">
+    <div id="viewport-container">
+      <canvas id="engine-canvas"></canvas>
+    </div>
+
+    <!-- Loading Overlay -->
+    <div id="loading-overlay" class="loading-overlay">
+      <div class="loading-card glass-panel">
+        <div class="loading-badge">TOYOTA 1UZ-FE VVT-i • 3,969 CC 90° V8</div>
+        <h2 class="loading-title">Initializing 3D Digital Twin</h2>
+        <div class="loading-bar-track">
+          <div id="loading-bar-fill" class="loading-bar-fill"></div>
+        </div>
+        <div id="loading-status" class="loading-status mono">Loading 164 precision assemblies...</div>
+      </div>
+    </div>
+
+    <!-- Top Navigation Bar -->
+    <header class="top-nav">
+      <div class="brand-cluster glass-panel">
+        <div class="brand-dot"></div>
+        <div class="brand-text">
+          <div class="brand-title">1UZ-FE VVT-i</div>
+          <div class="brand-sub mono">4.0L DOHC 32V • 1-8-4-3-6-5-7-2</div>
+        </div>
+      </div>
+
+      <div class="camera-pills glass-panel" role="group" aria-label="Camera views">
+        <button class="pill-btn active" data-view="front34">3/4 Front</button>
+        <button class="pill-btn" data-view="vvti">VVT-i Cutaway</button>
+        <button class="pill-btn" data-view="rear">Rear</button>
+        <button class="pill-btn" data-view="top">Top Valley</button>
+        <button class="pill-btn" data-view="reset" title="Reset camera & view">Reset</button>
+      </div>
+
+      <div class="nav-actions">
+        <button id="btn-vvti-lab" class="lab-cta-btn" type="button">
+          <span class="lab-pulse"></span>
+          <span>VVT-i Lab</span>
+        </button>
+        <button id="btn-sound" class="icon-pill glass-panel" type="button" title="Toggle Procedural V8 Audio" aria-pressed="false">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <line id="sound-mute-1" x1="23" y1="9" x2="17" y2="15"></line>
+            <line id="sound-mute-2" x1="17" y1="9" x2="23" y2="15"></line>
+            <path id="sound-wave-1" class="hidden" d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+            <path id="sound-wave-2" class="hidden" d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+          </svg>
+          <span id="sound-label" class="mono">AUDIO OFF</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Live Status Pills (Top-Left below Brand) -->
+    <div class="status-strip">
+      <div id="pill-acis" class="status-pill glass-panel mono">
+        <span class="status-dot cyan"></span>
+        <span id="acis-text">ACIS: LONG RUNNERS (TORQUE)</span>
+      </div>
+      <div id="pill-telemetry" class="status-pill glass-panel mono">
+        <span>CRANK <strong id="tel-crank">0°</strong></span>
+        <span class="sep">|</span>
+        <span>ADV <strong id="tel-adv">+0°</strong></span>
+        <span class="sep">|</span>
+        <span>PARTS <strong id="tel-parts">164</strong></span>
+      </div>
+    </div>
+
+    <!-- Clickable Part Inspector Card (Right Side) -->
+    <aside id="inspector-card" class="inspector-card glass-panel hidden" aria-live="polite">
+      <div class="inspector-header">
+        <div>
+          <div id="inspector-subsystem" class="inspector-tag mono">SUBSYSTEM</div>
+          <h3 id="inspector-title" class="inspector-title">Part Name</h3>
+          <div id="inspector-mesh-id" class="inspector-mesh mono">mesh_name</div>
+        </div>
+        <button id="inspector-close" class="close-btn" type="button" aria-label="Close inspector">&times;</button>
+      </div>
+      <div class="inspector-meta">
+        <div class="meta-row">
+          <span class="meta-label">Material</span>
+          <span id="inspector-material" class="meta-val mono">—</span>
+        </div>
+        <div class="meta-row">
+          <span class="meta-label">Assembly</span>
+          <span id="inspector-pass" class="meta-val mono">—</span>
+        </div>
+      </div>
+      <p id="inspector-desc" class="inspector-desc"></p>
+      <div class="inspector-actions">
+        <button id="btn-focus-part" class="action-btn primary" type="button">Focus Camera</button>
+        <button id="btn-isolate-part" class="action-btn" type="button">Isolate</button>
+        <button id="btn-hide-part" class="action-btn" type="button">Hide Part</button>
+      </div>
+      <button id="btn-show-all-parts" class="action-btn full hidden" type="button">Restore All Hidden Parts</button>
+    </aside>
+
+    <!-- Dedicated VVT-i Lab Panel (Left Side Drawer) -->
+    <aside id="vvti-lab-panel" class="vvti-panel glass-panel hidden" aria-label="VVT-i Interactive Lab">
+      <div class="vvti-header">
+        <div>
+          <div class="vvti-kicker mono">HYDRAULIC VANE PHASER SIMULATOR</div>
+          <h2 class="vvti-title">VVT-i Lab Mode</h2>
+        </div>
+        <button id="btn-exit-lab" class="close-btn" type="button" aria-label="Exit VVT-i Lab">&times;</button>
+      </div>
+
+      <!-- OCV Spool State & PWM Readout -->
+      <div class="ocv-status-bar">
+        <div class="ocv-badge-wrap">
+          <span class="ocv-label mono">OCV SPOOL</span>
+          <span id="ocv-state-badge" class="ocv-badge hold mono">HOLD</span>
+        </div>
+        <div class="ocv-pwm mono">
+          <span>PWM DUTY</span>
+          <strong id="ocv-pwm-val">50.0%</strong>
+        </div>
+      </div>
+
+      <!-- Cam Advance Slider -->
+      <div class="lab-control-block">
+        <div class="control-row-head">
+          <label for="slider-cam-advance">Intake Cam Advance</label>
+          <span id="val-cam-advance" class="mono accent-cyan">0.0° Cam (0° Crank)</span>
+        </div>
+        <input id="slider-cam-advance" type="range" min="0" max="25" step="0.5" value="0" />
+        <div class="slider-scale mono">
+          <span>0° Retard (Lock Pin)</span>
+          <span>+12.5°</span>
+          <span>+25° Max Adv</span>
+        </div>
+      </div>
+
+      <!-- 4 Driving Condition Presets -->
+      <div class="lab-section-title mono">1UZ-FE DRIVING PRESETS</div>
+      <div class="preset-grid">
+        <button class="preset-btn active" data-preset="idle" type="button">
+          <strong>Start &amp; Idle</strong>
+          <span class="mono">750 RPM • 0°</span>
+        </button>
+        <button class="preset-btn" data-preset="cruise" type="button">
+          <strong>Cruise (Int. EGR)</strong>
+          <span class="mono">2,200 RPM • +15°</span>
+        </button>
+        <button class="preset-btn" data-preset="torque" type="button">
+          <strong>Low–Mid Torque</strong>
+          <span class="mono">3,400 RPM • +22°</span>
+        </button>
+        <button class="preset-btn" data-preset="power" type="button">
+          <strong>High-RPM Power</strong>
+          <span class="mono">6,000 RPM • +6° • ACIS</span>
+        </button>
+      </div>
+      <div id="preset-note" class="preset-note">
+        Mechanical lock pin engaged at max retard for minimal overlap and glass-smooth V8 idle.
+      </div>
+
+      <!-- Live 2D SVG Polar Valve-Timing Diagram -->
+      <div class="polar-wrap">
+        <div class="polar-head">
+          <span class="lab-section-title mono">LIVE VALVE TIMING DIAGRAM</span>
+          <span id="overlap-readout" class="mono overlap-pill">OVERLAP: 4°</span>
+        </div>
+        <svg id="valve-timing-svg" viewBox="0 0 220 220" class="valve-timing-svg" aria-label="Polar valve timing diagram"></svg>
+        <div class="polar-legend mono">
+          <span><i class="swatch exhaust"></i>EXHAUST (FIXED)</span>
+          <span><i class="swatch intake"></i>INTAKE (VVT-i)</span>
+          <span><i class="swatch overlap"></i>OVERLAP</span>
+        </div>
+      </div>
+
+      <!-- 5-Step Guided VVT-i Walkthrough -->
+      <div class="tour-box">
+        <div class="tour-head">
+          <span id="tour-step-badge" class="mono tour-badge">STEP 1 / 5</span>
+          <div class="tour-nav">
+            <button id="tour-prev" class="mini-btn" type="button">&larr; Prev</button>
+            <button id="tour-next" class="mini-btn primary" type="button">Next &rarr;</button>
+          </div>
+        </div>
+        <div id="tour-title" class="tour-title">Oil Pump &amp; Main Rifle</div>
+        <p id="tour-desc" class="tour-desc"></p>
+      </div>
+    </aside>
+
+    <!-- Bottom Frosted-Glass Control Dock -->
+    <footer id="control-dock" class="control-dock glass-panel">
+      <button id="dock-collapse-btn" class="dock-mobile-toggle mono" type="button">
+        <span>CONTROLS</span>
+        <span id="dock-chevron">▾</span>
+      </button>
+
+      <div id="dock-body" class="dock-body">
+        <!-- Play/Pause + RPM -->
+        <div class="dock-group rpm-group">
+          <button id="btn-play-pause" class="play-btn" type="button" title="Play / Pause Engine">
+            <svg id="icon-pause" width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+              <rect x="6" y="4" width="4" height="16" rx="1"></rect>
+              <rect x="14" y="4" width="4" height="16" rx="1"></rect>
+            </svg>
+            <svg id="icon-play" class="hidden" width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+              <polygon points="6 4 20 12 6 20 6 4"></polygon>
+            </svg>
+          </button>
+          <div class="slider-box">
+            <div class="control-row-head">
+              <label for="slider-rpm">Engine Speed</label>
+              <span id="val-rpm" class="mono accent-amber">850 RPM</span>
+            </div>
+            <input id="slider-rpm" type="range" min="0" max="6500" step="50" value="850" />
+          </div>
+        </div>
+
+        <div class="dock-divider"></div>
+
+        <!-- X-Ray Housing Slider -->
+        <div class="dock-group slider-box">
+          <div class="control-row-head">
+            <label for="slider-xray">X-Ray Housing</label>
+            <span id="val-xray" class="mono">0%</span>
+          </div>
+          <input id="slider-xray" type="range" min="0" max="100" step="1" value="0" />
+        </div>
+
+        <!-- Exploded View Slider -->
+        <div class="dock-group slider-box">
+          <div class="control-row-head">
+            <label for="slider-explode">Exploded View</label>
+            <span id="val-explode" class="mono">0%</span>
+          </div>
+          <input id="slider-explode" type="range" min="0" max="100" step="1" value="0" />
+        </div>
+
+        <div class="dock-divider"></div>
+
+        <!-- Mode Toggle Pills -->
+        <div class="dock-group toggles-group">
+          <button id="btn-oil-flow" class="toggle-chip" type="button" aria-pressed="false">
+            <span class="chip-dot amber"></span>
+            <span>Oil Circuit</span>
+          </button>
+          <button id="btn-timing-covers" class="toggle-chip active" type="button" aria-pressed="true">
+            <span class="chip-dot silver"></span>
+            <span>Timing Covers</span>
+          </button>
+        </div>
+      </div>
+    </footer>
+
+    <!-- Subtle Hint Toast -->
+    <div id="hint-toast" class="hint-toast mono">Click any part to inspect • Drag to orbit • Scroll to zoom</div>
+  </div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
